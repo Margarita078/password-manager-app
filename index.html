@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Менеджер паролів</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- CryptoJS CDN for encryption -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        /* Custom font for a clean look */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #1C2B2D; /* Very dark teal/green */
+            color: #E0F2F7; /* Light blue-green text color */
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #3A4B4C; /* Darker teal track */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4A6060; /* Darker teal thumb */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Custom animation for buttons */
+        .btn-hover-scale:hover {
+            transform: scale(1.02);
+            transition: transform 0.2s ease-in-out;
+        }
+        .text-gradient {
+            background-image: linear-gradient(to right, #34D399, #20B2AA); /* Emerald to Teal gradient for dark theme */
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 flex flex-col items-center min-h-screen">
+    <div id="loginScreen" class="fixed inset-0 bg-gray-900 bg-opacity-95 flex items-center justify-center z-50">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-xl border border-gray-700 w-full max-w-md text-center space-y-6">
+            <h2 id="loginTitle" class="text-2xl font-bold text-teal-300 mb-4">Введіть майстер-пароль</h2>
+            <input type="password" id="masterPasswordInput" placeholder="Майстер-пароль"
+                   class="w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-3 text-lg">
+            <button id="masterPasswordButton" onclick="handleMasterPassword()"
+                    class="w-full inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition ease-in-out duration-150 btn-hover-scale">
+                Увійти
+            </button>
+            <p id="loginMessage" class="text-red-400 mt-2 hidden">Неправильний майстер-пароль.</p>
+        </div>
+    </div>
+
+    <div id="appContent" class="max-w-4xl w-full bg-gray-800 shadow-xl rounded-xl p-6 sm:p-8 space-y-6 border border-gray-700 hidden">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-white text-center mb-6">
+            <span class="text-gradient">Менеджер паролів</span>
+        </h1>
+
+        <!-- Password Generator Section -->
+        <div class="bg-gray-700 p-4 rounded-lg shadow-sm border border-gray-600 mb-6">
+            <h2 class="text-xl font-bold text-teal-300 mb-4 pb-2 border-b border-gray-600">Генератор паролів</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-teal-200">
+                <div>
+                    <label for="passwordLength" class="block text-sm font-medium mb-1">Довжина пароля:</label>
+                    <input type="number" id="passwordLength" value="12" min="6" max="32"
+                           class="mt-1 block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-2">
+                </div>
+                <div class="flex items-center space-x-4 mt-2 md:mt-0">
+                    <label class="inline-flex items-center">
+                        <input type="checkbox" id="includeUppercase" checked class="form-checkbox h-5 w-5 text-emerald-600 rounded">
+                        <span class="ml-2">Великі літери</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="checkbox" id="includeLowercase" checked class="form-checkbox h-5 w-5 text-emerald-600 rounded">
+                        <span class="ml-2">Малі літери</span>
+                    </label>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <label class="inline-flex items-center">
+                        <input type="checkbox" id="includeNumbers" checked class="form-checkbox h-5 w-5 text-emerald-600 rounded">
+                        <span class="ml-2">Цифри</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="checkbox" id="includeSymbols" class="form-checkbox h-5 w-5 text-emerald-600 rounded">
+                        <span class="ml-2">Символи</span>
+                    </label>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 mt-2">
+                    <input type="text" id="generatedPassword" readonly placeholder="Згенерований пароль"
+                           class="flex-grow rounded-md bg-gray-600 border-gray-500 text-white shadow-sm p-2">
+                    <button onclick="generatePassword()" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition ease-in-out duration-150 btn-hover-scale">
+                        Згенерувати
+                    </button>
+                    <button onclick="copyGeneratedPassword()" class="inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition ease-in-out duration-150 btn-hover-scale">
+                        Копіювати
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Search and Filter Section -->
+        <div class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="search" class="block text-lg font-medium text-teal-200 mb-2">Пошук паролів</label>
+                <input type="text" id="search" placeholder="Введіть для пошуку (вебсайт, логін, примітки)"
+                       class="w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-3 text-lg">
+            </div>
+            <div>
+                <label for="categoryFilter" class="block text-lg font-medium text-teal-200 mb-2">Фільтр за категорією</label>
+                <select id="categoryFilter" class="w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-3 text-lg">
+                    <option value="">Всі категорії</option>
+                    <!-- Categories will be populated by JS -->
+                </select>
+            </div>
+        </div>
+
+        <!-- Export/Import Buttons -->
+        <div class="mb-8 flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <button onclick="exportData()" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-yellow-300 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition ease-in-out duration-150 btn-hover-scale">
+                Експортувати дані (CSV)
+            </button>
+            <label for="importFile" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-emerald-300 bg-gray-700 hover:bg-gray-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition ease-in-out duration-150 btn-hover-scale">
+                Імпортувати дані (CSV)
+                <input type="file" id="importFile" accept=".csv" class="hidden">
+            </label>
+        </div>
+
+        <!-- Add/Save Buttons (Now after Export/Import) -->
+        <div class="mb-8 flex flex-col sm:flex-row justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <button onclick="addEntry()" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition ease-in-out duration-150 btn-hover-scale">
+                Додати новий запис
+            </button>
+            <button onclick="saveEntries()" class="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-teal-300 bg-emerald-800 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition ease-in-out duration-150 btn-hover-scale">
+                Зберегти всі записи
+            </button>
+        </div>
+
+
+        <div id="passwordEntries" class="space-y-4">
+            <!-- Template for a new password entry. Note: IDs are removed here and assigned dynamically in JS. -->
+            <div id="entryTemplate" class="hidden bg-gray-700 p-4 rounded-lg shadow-sm border border-gray-600">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-teal-200">Вебсайт/Сервіс</label>
+                        <input type="text" class="mt-1 block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-2 website-input" placeholder="Наприклад, Google, Facebook">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-teal-200">Категорія</label>
+                        <input type="text" class="mt-1 block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-2 category-input" placeholder="Наприклад, Соцмережі, Фінанси">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-teal-200">Ім'я користувача/Email</label>
+                        <input type="text" class="mt-1 block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-2 username-input" placeholder="Ваш логін">
+                    </div>
+                    <div class="md:col-span-1">
+                        <label class="block text-sm font-medium text-teal-200">Пароль</label>
+                        <div class="relative mt-1">
+                            <input type="password" class="block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 pr-10 p-2 password-input" placeholder="Ваш пароль">
+                            <button type="button" onclick="togglePasswordVisibility(this)" class="absolute inset-y-0 right-0 pr-3 flex items-center text-sm leading-5 text-teal-200 hover:text-teal-50 focus:outline-none">
+                                Показувати
+                            </button>
+                        </div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-teal-200">Примітки</label>
+                        <textarea rows="2" class="mt-1 block w-full rounded-md bg-gray-600 border-gray-500 text-white shadow-sm focus:border-teal-400 focus:ring focus:ring-teal-400 focus:ring-opacity-50 p-2 notes-input" placeholder="Додаткові нотатки"></textarea>
+                    </div>
+                </div>
+                <div class="mt-4 flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-2">
+                    <button type="button" onclick="copyPassword(this)" class="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition ease-in-out duration-150 btn-hover-scale">
+                        Копіювати пароль
+                    </button>
+                    <button type="button" onclick="removeEntry(this)" class="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition ease-in-out duration-150 btn-hover-scale">
+                        Видалити
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="messageBox" class="fixed bottom-4 right-4 bg-teal-900 text-white px-4 py-3 rounded-lg shadow-lg hidden z-50">
+            Повідомлення
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const loginScreen = document.getElementById('loginScreen');
+        const masterPasswordInput = document.getElementById('masterPasswordInput');
+        const masterPasswordButton = document.getElementById('masterPasswordButton');
+        const loginTitle = document.getElementById('loginTitle');
+        const loginMessage = document.getElementById('loginMessage');
+        const appContent = document.getElementById('appContent');
+
+        const passwordEntriesContainer = document.getElementById('passwordEntries');
+        const entryTemplate = document.getElementById('entryTemplate');
+        const messageBox = document.getElementById('messageBox');
+        const searchInput = document.getElementById('search');
+        const categoryFilter = document.getElementById('categoryFilter');
+
+        // Password Generator Elements
+        const passwordLengthInput = document.getElementById('passwordLength');
+        const includeUppercaseCheckbox = document.getElementById('includeUppercase');
+        const includeLowercaseCheckbox = document.getElementById('includeLowercase');
+        const includeNumbersCheckbox = document.getElementById('includeNumbers');
+        const includeSymbolsCheckbox = document.getElementById('includeSymbols');
+        const generatedPasswordInput = document.getElementById('generatedPassword');
+
+        // Global variables for master password and encryption key
+        let masterPasswordHash = null;
+        let encryptionKey = null; // This will be derived from the master password
+
+        // --- Utility Functions ---
+
+        // Function to show a temporary message
+        function showMessage(message, duration = 3000) {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, duration);
+        }
+
+        // Function to generate a unique ID for new elements
+        function generateUniqueId() {
+            return 'entry-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // --- Encryption/Decryption Functions (using CryptoJS) ---
+
+        // Encrypt data using AES
+        function encrypt(data, key) {
+            try {
+                return CryptoJS.AES.encrypt(JSON.stringify(data), key).toString();
+            } catch (e) {
+                console.error("Encryption failed:", e);
+                showMessage("Помилка шифрування даних.");
+                return null;
+            }
+        }
+
+        // Decrypt data using AES
+        function decrypt(encryptedData, key) {
+            try {
+                const bytes = CryptoJS.AES.decrypt(encryptedData, key);
+                // Try to parse as JSON, if it's not valid JSON, it might be an old unencrypted string
+                const decryptedString = bytes.toString(CryptoJS.enc.Utf8);
+                try {
+                    return JSON.parse(decryptedString);
+                } catch (e) {
+                    // If parsing fails, it might be an old unencrypted password or corrupted data
+                    console.warn("Decrypted data is not valid JSON. Attempting to return as plain text.", decryptedString);
+                    return decryptedString; // Return as plain text if not JSON
+                }
+            } catch (e) {
+                console.error("Decryption failed:", e);
+                return null; // Indicate failure (e.g., wrong password)
+            }
+        }
+
+        // --- Master Password Logic ---
+
+        // Hashes the master password for secure storage
+        function hashMasterPassword(password) {
+            return CryptoJS.SHA256(password).toString();
+        }
+
+        // Handles setting or checking the master password
+        async function handleMasterPassword() {
+            const enteredPassword = masterPasswordInput.value;
+            if (!enteredPassword) {
+                loginMessage.textContent = "Будь ласка, введіть пароль.";
+                loginMessage.classList.remove('hidden');
+                return;
+            }
+
+            const storedHash = localStorage.getItem('masterPasswordHash');
+
+            if (storedHash) {
+                // Login attempt
+                if (hashMasterPassword(enteredPassword) === storedHash) {
+                    encryptionKey = enteredPassword; // Use raw password as encryption key
+                    loginMessage.classList.add('hidden');
+                    showMessage("Вхід успішний!");
+                    hideLoginScreen();
+                    await loadEntries(); // Load and decrypt entries
+                } else {
+                    loginMessage.textContent = "Неправильний майстер-пароль.";
+                    loginMessage.classList.remove('hidden');
+                }
+            } else {
+                // Set master password for the first time
+                masterPasswordHash = hashMasterPassword(enteredPassword);
+                localStorage.setItem('masterPasswordHash', masterPasswordHash);
+                encryptionKey = enteredPassword; // Use raw password as encryption key
+                loginMessage.classList.add('hidden');
+                showMessage("Майстер-пароль встановлено!");
+                hideLoginScreen();
+                await loadEntries(); // Load (or initialize empty) entries
+            }
+        }
+
+        // Shows the login/set master password screen
+        function showLoginScreen() {
+            loginScreen.classList.remove('hidden');
+            appContent.classList.add('hidden');
+            masterPasswordInput.value = ''; // Clear input
+            loginMessage.classList.add('hidden'); // Hide messages
+            
+            const storedHash = localStorage.getItem('masterPasswordHash');
+            if (storedHash) {
+                loginTitle.textContent = "Введіть майстер-пароль";
+                masterPasswordButton.textContent = "Увійти";
+            } else {
+                loginTitle.textContent = "Встановіть майстер-пароль";
+                masterPasswordButton.textContent = "Встановити";
+            }
+        }
+
+        // Hides the login screen and shows the app content
+        function hideLoginScreen() {
+            loginScreen.classList.add('hidden');
+            appContent.classList.remove('hidden');
+        }
+
+        // --- Password Entry Management ---
+
+        // Function to add a new password entry
+        function addEntry(data = {}) {
+            const newEntry = entryTemplate.cloneNode(true);
+            newEntry.id = generateUniqueId();
+            newEntry.classList.remove('hidden');
+
+            const websiteInput = newEntry.querySelector('.website-input');
+            const categoryInput = newEntry.querySelector('.category-input');
+            const usernameInput = newEntry.querySelector('.username-input');
+            const passwordInput = newEntry.querySelector('.password-input');
+            const notesInput = newEntry.querySelector('.notes-input');
+
+            const uniqueSuffix = newEntry.id.split('-').pop();
+
+            websiteInput.id = `website-${uniqueSuffix}`;
+            websiteInput.value = data.website || '';
+            if (websiteInput.previousElementSibling && websiteInput.previousElementSibling.tagName === 'LABEL') {
+                websiteInput.previousElementSibling.setAttribute('for', websiteInput.id);
+            }
+
+            categoryInput.id = `category-${uniqueSuffix}`;
+            categoryInput.value = data.category || '';
+            if (categoryInput.previousElementSibling && categoryInput.previousElementSibling.tagName === 'LABEL') {
+                categoryInput.previousElementSibling.setAttribute('for', categoryInput.id);
+            }
+
+            usernameInput.id = `username-${uniqueSuffix}`;
+            usernameInput.value = data.username || '';
+            if (usernameInput.previousElementSibling && usernameInput.previousElementSibling.tagName === 'LABEL') {
+                usernameInput.previousElementSibling.setAttribute('for', usernameInput.id);
+            }
+
+            passwordInput.id = `password-${uniqueSuffix}`;
+            passwordInput.value = data.password || '';
+            if (passwordInput.previousElementSibling && passwordInput.previousElementSibling.tagName === 'LABEL') {
+                passwordInput.previousElementSibling.setAttribute('for', passwordInput.id);
+            }
+
+            notesInput.id = `notes-${uniqueSuffix}`;
+            notesInput.value = data.notes || '';
+            if (notesInput.previousElementSibling && notesInput.previousElementSibling.tagName === 'LABEL') {
+                notesInput.previousElementSibling.setAttribute('for', notesInput.id);
+            }
+
+            // Add event listeners to automatically save when inputs change
+            websiteInput.addEventListener('input', saveEntries);
+            categoryInput.addEventListener('input', saveEntries);
+            usernameInput.addEventListener('input', saveEntries);
+            passwordInput.addEventListener('input', saveEntries);
+            notesInput.addEventListener('input', saveEntries);
+
+            // Add timestamp for sorting
+            newEntry.dataset.timestamp = data.timestamp || Date.now();
+
+            // Prepend the new entry to the container to show newer entries at the top
+            passwordEntriesContainer.prepend(newEntry);
+            
+            filterEntries(); // Re-apply filter in case search/category filter is active
+            populateCategoryFilter(); // Update category filter options
+        }
+
+        // Function to toggle password visibility
+        function togglePasswordVisibility(button) {
+            const passwordInput = button.closest('.relative').querySelector('.password-input');
+            if (passwordInput) {
+                if (passwordInput.type === 'password') {
+                    passwordInput.type = 'text';
+                    button.textContent = 'Приховувати';
+                } else {
+                    passwordInput.type = 'password';
+                    button.textContent = 'Показувати';
+                }
+            }
+        }
+
+        // Function to copy password to clipboard
+        function copyPassword(button) {
+            const passwordInput = button.closest('.bg-gray-700').querySelector('.password-input');
+            if (passwordInput) {
+                passwordInput.select();
+                passwordInput.setSelectionRange(0, 99999); // For mobile devices
+
+                try {
+                    document.execCommand('copy');
+                    showMessage('Пароль скопійовано!');
+                } catch (err) {
+                    console.error('Не вдалося скопіювати пароль: ', err);
+                    showMessage('Помилка копіювання пароля.');
+                }
+            }
+        }
+
+        // Function to remove a password entry
+        function removeEntry(button) {
+            const entryToRemove = button.closest('.bg-gray-700');
+            if (entryToRemove) {
+                entryToRemove.remove();
+                showMessage('Запис видалено.');
+                filterEntries(); // Re-apply filter
+                saveEntries(); // Save changes
+                populateCategoryFilter(); // Update category filter options
+            }
+        }
+
+        // Function to save all password entries to localStorage
+        function saveEntries() {
+            if (!encryptionKey) {
+                console.error("Encryption key not set. Cannot save entries.");
+                showMessage("Помилка: Майстер-пароль не встановлено. Неможливо зберегти.");
+                return;
+            }
+
+            const entries = [];
+            document.querySelectorAll('#passwordEntries > div:not(#entryTemplate)').forEach(entryDiv => {
+                const website = entryDiv.querySelector('.website-input').value;
+                const category = entryDiv.querySelector('.category-input').value;
+                const username = entryDiv.querySelector('.username-input').value;
+                const password = entryDiv.querySelector('.password-input').value;
+                const notes = entryDiv.querySelector('.notes-input').value;
+                const timestamp = entryDiv.dataset.timestamp;
+
+                entries.push({ website, category, username, password, notes, timestamp });
+            });
+
+            const encryptedEntries = encrypt(entries, encryptionKey);
+            if (encryptedEntries) {
+                localStorage.setItem('passwordManagerEntries', encryptedEntries);
+                showMessage('Записи збережено локально (зашифровано)!');
+                populateCategoryFilter();
+            }
+        }
+
+        // Function to load password entries from localStorage
+        async function loadEntries() {
+            const storedEncryptedEntries = localStorage.getItem('passwordManagerEntries');
+            if (storedEncryptedEntries) {
+                if (!encryptionKey) {
+                    // This case should ideally not happen if initApp works correctly,
+                    // but as a fallback, show login if key is missing.
+                    showLoginScreen();
+                    return;
+                }
+                
+                const decryptedEntries = decrypt(storedEncryptedEntries, encryptionKey);
+                if (decryptedEntries) {
+                    if (Array.isArray(decryptedEntries)) { // Ensure it's an array
+                        decryptedEntries.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                        passwordEntriesContainer.innerHTML = '';
+                        decryptedEntries.forEach(entry => addEntry(entry));
+                        showMessage('Записи завантажено та розшифровано.');
+                    } else {
+                        // Handle case where decrypted data is not an array (e.g., old unencrypted data)
+                        console.warn("Stored data is not a valid encrypted array. Attempting to treat as old unencrypted data.");
+                        // Prompt user if they want to re-save old unencrypted data with new master password
+                        if (confirm("Здається, у вас є старі, незашифровані дані. Хочете їх зашифрувати?")) {
+                            passwordEntriesContainer.innerHTML = ''; // Clear current
+                            // Assuming decryptedEntries is the raw string content of old data
+                            // If it's just a string, we can't parse it as individual entries.
+                            // This part would need more robust migration logic if old data was not JSON.
+                            // For now, let's just clear and start fresh if it's not a valid array.
+                            showMessage("Не вдалося імпортувати старі дані. Будь ласка, додайте їх вручну або імпортуйте з CSV.");
+                            addEntry(); // Add one empty entry
+                        } else {
+                             addEntry(); // Add one empty entry
+                        }
+                    }
+                } else {
+                    // Decryption failed (wrong password or corrupted data)
+                    loginMessage.textContent = "Не вдалося розшифрувати дані. Неправильний майстер-пароль або пошкоджені дані.";
+                    loginMessage.classList.remove('hidden');
+                    showLoginScreen(); // Go back to login
+                    passwordEntriesContainer.innerHTML = ''; // Clear any visible entries
+                }
+            } else {
+                // No stored entries, add one empty entry to start
+                addEntry();
+            }
+            filterEntries(); // Ensure all entries are visible initially
+            populateCategoryFilter(); // Populate category filter on load
+        }
+
+        // --- Category Filter Logic ---
+
+        // Function to populate the category filter dropdown
+        function populateCategoryFilter() {
+            const categories = new Set();
+            document.querySelectorAll('.category-input').forEach(input => {
+                const category = input.value.trim();
+                if (category) {
+                    categories.add(category);
+                }
+            });
+
+            // Clear existing options
+            categoryFilter.innerHTML = '<option value="">Всі категорії</option>';
+            
+            // Add sorted unique categories
+            Array.from(categories).sort().forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                categoryFilter.appendChild(option);
+            });
+
+            // Re-apply filter to ensure correct display if a category was previously selected
+            filterEntries();
+        }
+
+        // Function to filter password entries based on search input and category filter
+        function filterEntries() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const selectedCategory = categoryFilter.value.toLowerCase();
+
+            document.querySelectorAll('#passwordEntries > div:not(#entryTemplate)').forEach(entryDiv => {
+                const website = entryDiv.querySelector('.website-input').value.toLowerCase();
+                const username = entryDiv.querySelector('.username-input').value.toLowerCase();
+                const notes = entryDiv.querySelector('.notes-input').value.toLowerCase();
+                const category = entryDiv.querySelector('.category-input').value.toLowerCase();
+
+                const matchesSearch = website.includes(searchTerm) || username.includes(searchTerm) || notes.includes(searchTerm);
+                const matchesCategory = selectedCategory === '' || category === selectedCategory;
+
+                if (matchesSearch && matchesCategory) {
+                    entryDiv.classList.remove('hidden');
+                } else {
+                    entryDiv.classList.add('hidden');
+                }
+            });
+        }
+
+        // --- Password Generator Logic ---
+
+        function generatePassword() {
+            const length = parseInt(passwordLengthInput.value);
+            const includeUppercase = includeUppercaseCheckbox.checked;
+            const includeLowercase = includeLowercaseCheckbox.checked;
+            const includeNumbers = includeNumbersCheckbox.checked;
+            const includeSymbols = includeSymbolsCheckbox.checked;
+
+            let characters = '';
+            if (includeUppercase) characters += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            if (includeLowercase) characters += 'abcdefghijklmnopqrstuvwxyz';
+            if (includeNumbers) characters += '0123456789';
+            if (includeSymbols) characters += '!@#$%^&*()_+~`|}{[]:;?><,./-=';
+
+            if (characters.length === 0) {
+                generatedPasswordInput.value = '';
+                showMessage('Оберіть хоча б один тип символів!');
+                return;
+            }
+
+            let password = '';
+            for (let i = 0; i < length; i++) {
+                const randomIndex = Math.floor(Math.random() * characters.length);
+                password += characters[randomIndex];
+            }
+            generatedPasswordInput.value = password;
+            showMessage('Пароль згенеровано!');
+        }
+
+        function copyGeneratedPassword() {
+            generatedPasswordInput.select();
+            generatedPasswordInput.setSelectionRange(0, 99999);
+
+            try {
+                document.execCommand('copy');
+                showMessage('Згенерований пароль скопійовано!');
+            } catch (err) {
+                console.error('Не вдалося скопіювати згенерований пароль: ', err);
+                showMessage('Помилка копіювання згенерованого пароля.');
+            }
+        }
+
+        // --- Export/Import Data ---
+
+        function exportData() {
+            if (!encryptionKey) {
+                showMessage("Будь ласка, увійдіть, щоб експортувати дані.");
+                return;
+            }
+
+            const storedEncryptedEntries = localStorage.getItem('passwordManagerEntries');
+            if (!storedEncryptedEntries) {
+                showMessage('Немає даних для експорту.');
+                return;
+            }
+
+            const decryptedEntries = decrypt(storedEncryptedEntries, encryptionKey);
+            if (!decryptedEntries || !Array.isArray(decryptedEntries)) {
+                showMessage('Помилка розшифрування даних для експорту. Перевірте майстер-пароль.');
+                return;
+            }
+
+            if (decryptedEntries.length === 0) {
+                showMessage('Немає даних для експорту.');
+                return;
+            }
+
+            const headers = ["Вебсайт/Сервіс", "Категорія", "Ім'я користувача/Email", "Пароль", "Примітки", "Timestamp"];
+            const csvRows = [];
+            csvRows.push(headers.join(',')); // Add header row
+
+            decryptedEntries.forEach(entry => {
+                const values = [
+                    `"${entry.website.replace(/"/g, '""')}"`, // Handle commas and quotes
+                    `"${entry.category.replace(/"/g, '""')}"`,
+                    `"${entry.username.replace(/"/g, '""')}"`,
+                    `"${entry.password.replace(/"/g, '""')}"`,
+                    `"${entry.notes.replace(/"/g, '""')}"`,
+                    entry.timestamp || ''
+                ];
+                csvRows.push(values.join(','));
+            });
+
+            const csvString = csvRows.join('\n');
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'password_manager_data.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showMessage('Дані експортовано в CSV!');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            if (!encryptionKey) {
+                showMessage("Будь ласка, увійдіть, щоб імпортувати дані.");
+                // Clear the file input so the user can try again after logging in
+                event.target.value = ''; 
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const csvString = e.target.result;
+                    const lines = csvString.split('\n').filter(line => line.trim() !== '');
+                    if (lines.length < 2) {
+                        showMessage('Недійсний CSV файл або відсутні дані.');
+                        return;
+                    }
+
+                    const headers = lines[0].split(',');
+                    const importedEntries = [];
+
+                    for (let i = 1; i < lines.length; i++) {
+                        const values = parseCsvLine(lines[i]); // Use robust CSV parsing
+                        if (values.length === headers.length) {
+                            const entry = {
+                                website: values[headers.indexOf("Вебсайт/Сервіс")] || '',
+                                category: values[headers.indexOf("Категорія")] || '',
+                                username: values[headers.indexOf("Ім'я користувача/Email")] || '',
+                                password: values[headers.indexOf("Пароль")] || '',
+                                notes: values[headers.indexOf("Примітки")] || '',
+                                timestamp: values[headers.indexOf("Timestamp")] || Date.now() // Use existing or new timestamp
+                            };
+                            importedEntries.push(entry);
+                        }
+                    }
+
+                    // Clear current entries and load imported ones
+                    passwordEntriesContainer.innerHTML = '';
+                    importedEntries.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    importedEntries.forEach(entry => addEntry(entry));
+
+                    showMessage('Дані успішно імпортовано!');
+                    saveEntries(); // Save imported data (now encrypted)
+                } catch (error) {
+                    console.error('Помилка імпорту CSV:', error);
+                    showMessage('Помилка при імпорті даних CSV.');
+                } finally {
+                    // Clear the file input to allow selecting the same file again
+                    event.target.value = ''; 
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Robust CSV line parsing function (handles commas within quoted fields)
+        function parseCsvLine(line) {
+            const result = [];
+            let inQuote = false;
+            let currentField = '';
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') {
+                    if (i + 1 < line.length && line[i + 1] === '"') {
+                        // Escaped quote
+                        currentField += '"';
+                        i++;
+                    } else {
+                        inQuote = !inQuote;
+                    }
+                } else if (char === ',' && !inQuote) {
+                    result.push(currentField);
+                    currentField = '';
+                } else {
+                    currentField += char;
+                }
+            }
+            result.push(currentField); // Add the last field
+            return result;
+        }
+
+        // --- Initialisation and Event Listeners ---
+
+        // Initial app setup on load
+        function initApp() {
+            const storedHash = localStorage.getItem('masterPasswordHash');
+            if (storedHash) {
+                showLoginScreen();
+            } else {
+                // First time user, prompt to set master password
+                loginTitle.textContent = "Встановіть майстер-пароль";
+                masterPasswordButton.textContent = "Встановити";
+                showLoginScreen();
+            }
+        }
+
+        // Event listeners
+        masterPasswordButton.addEventListener('click', handleMasterPassword);
+        masterPasswordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                handleMasterPassword();
+            }
+        });
+        searchInput.addEventListener('input', filterEntries);
+        categoryFilter.addEventListener('change', filterEntries);
+        document.getElementById('importFile').addEventListener('change', importData);
+
+        // Password Generator Event Listeners
+        passwordLengthInput.addEventListener('input', generatePassword);
+        includeUppercaseCheckbox.addEventListener('change', generatePassword);
+        includeLowercaseCheckbox.addEventListener('change', generatePassword);
+        includeNumbersCheckbox.addEventListener('change', generatePassword);
+        includeSymbolsCheckbox.addEventListener('change', generatePassword);
+
+        // Load app on window load
+        window.onload = initApp;
+    </script>
+</body>
+</html>
